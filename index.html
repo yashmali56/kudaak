@@ -1,0 +1,503 @@
+ <!doctype html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Kudaak: tap karke kudo</title>
+<style>
+:root {
+  --bg: #0b1222; --sky-a: #16234a; --sky-b: #3a2f63; --hill: #1d2e5c;
+  --ground: #d9a441; --ground-top: #f0c76a; --ground-dark: #b98529;
+  --hero: #ff6f59; --hero-dark: #e0523d; --scarf: #b9a7ff; --cactus: #5fd3a6;
+  --gold: #ffd23f; --bird: #c9bdff; --ink: #f4f1ea; --muted: #a3b3d1; --line: #2a3960;
+  --panel: rgba(9, 14, 30, .9); --on-accent: #1d0f0b; --moon: #fff4d6;
+  --font-text: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+[hidden] { display: none !important; }
+html { font-size: clamp(15px, calc(14px + .2vw), 17px); }
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-text);
+  -webkit-font-smoothing: antialiased; min-height: 100%;
+}
+.app { max-width: 440px; margin: 0 auto; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.hud { display: flex; align-items: center; gap: 14px; }
+.brand { font-weight: 900; font-size: 1.2rem; letter-spacing: .01em; margin-right: auto; }
+.stat { text-align: right; }
+.stat span { display: block; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.stat b { display: block; font-size: 1.3rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sound {
+  min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: transparent; color: var(--ink); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer;
+}
+.sound:focus-visible, .cta:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.stage {
+  position: relative; width: 100%; aspect-ratio: 9 / 14; border-radius: 22px; overflow: hidden;
+  background: var(--sky-a); box-shadow: 0 0 0 1px var(--line);
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.level {
+  position: absolute; left: 12px; top: 10px; z-index: 2; pointer-events: none;
+  font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink);
+}
+.toast {
+  position: absolute; left: 50%; top: 15%; z-index: 3; pointer-events: none; white-space: nowrap;
+  transform: translate(-50%, -6px); opacity: 0; transition: opacity .25s ease, transform .25s ease;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
+  font-size: .95rem; font-weight: 800;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.overlay {
+  position: absolute; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(8, 12, 26, .6); text-align: center;
+}
+.panel { max-width: 290px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.panel h1 { margin: 0; font-size: 2.6rem; font-weight: 900; line-height: 1; letter-spacing: -.01em; }
+.panel p { margin: 0; color: var(--muted); font-size: 1rem; line-height: 1.45; text-wrap: balance; }
+.eyebrow { font-size: .8rem !important; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--hero) !important; }
+.label { font-size: .8rem !important; letter-spacing: .08em; text-transform: uppercase; }
+.big { font-size: 4.2rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.best b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.newbest { color: var(--gold) !important; font-weight: 800; }
+.hint { font-size: .85rem !important; }
+.cta {
+  min-height: 56px; min-width: 220px; padding: 0 26px; margin-top: 6px;
+  border: 0; border-radius: 18px; background: var(--hero); color: var(--on-accent);
+[23/12, 12:18 am] My Hyv: font: inherit; font-size: 1.2rem; font-weight: 900; cursor: pointer;
+box-shadow: 0 6px 0 var(--hero-dark); transition: transform .08s ease, box-shadow .08s ease;
+}
+.cta:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--hero-dark); }
+footer { font-size: .8rem; color: var(--muted); line-height: 1.5; text-align: center; padding: 0 8px; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } } </style>
+
+</head>
+<body>
+<main class="app">
+  <header class="hud">
+    <div class="brand">Kudaak</div>
+    <div class="stat"><span>Score</span><b id="score">0</b></div>
+    <div class="stat"><span>Best</span><b id="best">0</b></div>
+    <button class="sound" id="sound" type="button">Awaaz: chalu</button>
+  </header>
+  <div class="stage" id="stage">
+    <canvas id="c" role="img" aria-label="Kudaak game screen"></canvas>
+    <div class="level" id="level">Level 1</div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <section class="overlay" id="start">
+      <div class="panel">
+        <h1>Kudaak</h1>
+        <p>Tap karo, hero kudega. Cactus aur bird se bacho, coins lo. Speed dheere-dheere badhegi.</p>
+        <button class="cta" id="startBtn" type="button">Shuru karo</button>
+        <p class="hint">Tap ya Space = kudo</p>
+      </div>
+    </section>
+    <section class="overlay" id="over" hidden>
+      <div class="panel">
+        <p class="eyebrow">Game over</p>
+        <p class="label">Score</p>
+        <div class="big" id="final">0</div>
+        <p class="best">Best: <b id="bestFinal">0</b></p>
+        <p class="newbest" id="newBest" hidden>Naya best score!</p>
+        <button class="cta" id="again" type="button">Phir se khelo</button>
+        <p class="hint">Ya screen par tap karo</p>
+      </div>
+    </section>
+  </div>
+  <footer>High score aapke phone mein save hota hai (jahan browser ijazat de).</footer>
+</main>
+<script>
+(() => {
+  'use strict';
+  const W = 360, H = 560, GY = 480;
+  const GRAV = 2300, JUMP_V = 780, BUF_T = 0.12;
+  const HX = 62, HW = 30, HH = 36;
+  const BEST_KEY = 'kudaak-best';
+  const LVL_MSG = ['Thoda tez!', 'Speed badhi!', 'Dhyan se!', 'Ab asli test!', 'Tu toh pro hai!', 'Kamaal ka run!', 'Bhai, rukna mat!', 'Legend mode!'];
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('c'), ctx = canvas.getContext('2d');
+  const stage = $('stage'), scoreEl = $('score'), bestEl = $('best'), levelEl = $('level'), toastEl = $('toast');
+  const startEl = $('start'), overEl = $('over'), finalEl = $('final'), bestFinalEl = $('bestFinal'), newBestEl = $('newBest');
+  const soundBtn = $('sound'), againBtn = $('again'), startBtn = $('startBtn');
+  const css = getComputedStyle(document.documentElement);
+  const tk = (n) => css.getPropertyValue(n).trim();
+  const C = {
+    skyA: tk('--sky-a'), skyB: tk('--sky-b'), hill: tk('--hill'), ground: tk('--ground'),
+    groundTop: tk('--ground-top'), groundDark: tk('--ground-dark'), hero: tk('--hero'), heroDark: tk('--hero-dark'),
+    scarf: tk('--scarf'), cactus: tk('--cactus'), gold: tk('--gold'), bird: tk('--bird'),
+    ink: tk('--ink'), bg: tk('--bg'), moon: tk('--moon')
+  };
+  const FONT = tk('--font-text') || 'sans-serif';
+  const STARS = Array.from({ length: 26 }, (_, i) => ({ x: (i * 71.3) % W, y: 20 + ((i * 47.9) % 230), p: i * 1.3 }));
+  const CLOUDS = [{ x: 30, y: 96, s: 1 }, { x: 190, y: 146, s: 0.8 }, { x: 300, y: 64, s: 1.2 }];
+  let state = 'ready';
+  let dd = 0, score = 0, coinBonus = 0, speed = 280, level = 1;
+  let scrollX = 0, legPh = 0, time = 0;
+  let dieT = 0, shakeT = 0, shakeMag = 0, overAt = 0, toastT = 0, spawnLeft = 0;
+  let hero = { jumpH: 0, vy: 0, grounded: true, buf: 0 };
+  let obstacles = [], coins = [], pending = [], parts = [], floats = [];
+  let best = loadBest();
+  let muted = false, actx = null;
+  bestEl.textContent = String(best);
+  function loadBest() {
+    try { return Math.max(0, parseInt(localStorage.getItem(BEST_KEY), 10) || 0); } catch (e) { return 0; }
+  }
+  function saveBest(v) {
+    try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {  }
+  }
+[23/12, 12:18 am] My Hyv: function ensureAudio() {
+try {
+if (!actx) {
+const AC = window.AudioContext || window.webkitAudioContext;
+if (AC) actx = new AC();
+}
+if (actx && actx.state === 'suspended') actx.resume();
+} catch (e) { actx = null; }
+}
+function tone(f1, f2, dur, type, vol, delay) {
+if (!actx || muted || actx.state !== 'running') return;
+const t0 = actx.currentTime + (delay || 0);
+const o = actx.createOscillator(), g = actx.createGain();
+o.type = type;
+o.frequency.setValueAtTime(f1, t0);
+if (f2 && f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+g.gain.setValueAtTime(vol, t0);
+g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+o.connect(g); g.connect(actx.destination);
+o.start(t0); o.stop(t0 + dur + 0.05);
+}
+const sfx = {
+start: () => tone(330, 660, 0.12, 'triangle', 0.05),
+jump: () => tone(420, 780, 0.16, 'square', 0.035),
+coin: () => tone(988, 1568, 0.12, 'triangle', 0.06),
+crash: () => tone(230, 50, 0.45, 'sawtooth', 0.08),
+level: () => { tone(523, 523, 0.1, 'triangle', 0.06); tone(659, 659, 0.1, 'triangle', 0.06, 0.1); tone(784, 784, 0.18, 'triangle', 0.06, 0.2); }
+};
+soundBtn.addEventListener('click', () => {
+muted = !muted;
+soundBtn.textContent = muted ? 'Awaaz: band' : 'Awaaz: chalu';
+if (!muted) ensureAudio();
+soundBtn.blur();
+});
+function spawnObstacle() {
+if (score >= 15 && Math.random() < 0.22) {
+obstacles.push({ type: 'bird', x: W + 20, w: 34, h: 20, y: GY - 115, t: Math.random() * 6 });
+return;
+}
+const r = Math.random();
+if (r < 0.4) obstacles.push({ type: 'cactus', x: W + 20, w: 16, h: 30 + Math.random() * 8 });
+else if (r < 0.75) obstacles.push({ type: 'cactus', x: W + 20, w: 20, h: 48 + Math.random() * 6 });
+else obstacles.push({ type: 'cactus', x: W + 20, w: 30, h: 36 + Math.random() * 6 });
+}
+function spawnCoins(pat) {
+if (pat === 'row') {
+for (let i = 0; i < 4; i++) coins.push({ x: W + 20 + i * 24, h: 26, p: i });
+} else {
+const hs = [62, 96, 118, 96, 62];
+for (let i = 0; i < 5; i++) coins.push({ x: W + 20 + i * 22, h: hs[i], p: i });
+}
+}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rectHit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const circleHit = (cx, cy, r, b) => {
+const nx = clamp(cx, b.x, b.x + b.w), ny = clamp(cy, b.y, b.y + b.h);
+return (cx - nx) `* (cx - nx) + (cy - ny) *` (cy - ny) < r * r;
+};
+const heroBox = () => ({ x: HX + 5, y: GY - hero.jumpH - HH + 6, w: 20, h: 26 });
+const obsBox = (o) => o.type === 'bird'
+? { x: o.x + 4, y: o.y + 3, w: 26, h: 14 }
+: { x: o.x + 2, y: GY - o.h, w: o.w - 4, h: o.h };
+function burst(x, y, color, n, spd) {
+for (let i = 0; i < n && parts.length < 160; i++) {
+const a = Math.random() `* Math.PI *` 2, v = spd `* (0.3 + Math.random() *` 0.7);
+const life = 0.45 + Math.random() * 0.4;
+parts.push({ x, y, vx: Math.cos(a) `* v, vy: Math.sin(a) *` v - 60, life, max: life, s: 1.6 + Math.random() * 2.4, c: color });
+}
+}
+function floatText(x, y, t) { floats.push({ x, y, t, life: 0.8 }); }
+function startRun() {
+state = 'playing';
+dd = 0; score = 0; coinBonus = 0; speed = 280; level = 1;
+hero = { jumpH: 0, vy: 0, grounded: true, buf: 0 };
+obstacles = []; coins = []; pending = []; parts = []; floats = [];
+spawnLeft = speed * 1.6;
+shakeT = 0; toastT = 0;
+scoreEl.textContent = '0';
+levelEl.textContent = 'Level 1';
+startEl.hidden = true; overEl.hidden = true;
+toastEl.classList.remove('show');
+if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
+sfx.start();
+}
+function doJump() {
+if (state !== 'playing') return;
+if (hero.grounded) {
+hero.grounded = false; hero.vy = JUMP_V;
+burst(HX + HW / 2, GY, C.groundTop, 4, 60);
+sfx.jump();
+} else {
+hero.buf = BUF_T;
+}
+}
+function crash() {
+state = 'dying'; dieT = 0.55; shakeT = 0.4; shakeMag = 9;
+const cx = HX + HW / 2, cy = GY - hero.jumpH - HH / 2;
+burst(cx, cy, C.hero, 22, 260);
+burst(cx, cy, C.ink, 8, 180);
+sfx.crash();
+}
+function endRun() {
+state = 'over'; overAt = performance.now();
+const isNew = score > best && score > 0;
+if (isNew) { best = score; saveBest(best); }
+[23/12, 12:18 am] My Hyv: ```
+bestEl.textContent = String(best);
+finalEl.textContent = String(score);
+bestFinalEl.textContent = String(best);
+newBestEl.hidden = !isNew;
+overEl.hidden = false;
+toastEl.classList.remove('show');
+```
+
+}
+function onLevel() {
+levelEl.textContent = 'Level ' + level;
+toastEl.textContent = 'Level ' + level + ': ' + LVL_MSG[Math.min(level - 2, LVL_MSG.length - 1)];
+toastEl.classList.add('show'); toastT = 1.5;
+sfx.level();
+burst(HX + HW / 2, GY - 70, C.gold, 14, 200);
+}
+function heroPhysics(dt) {
+if (hero.grounded) return;
+hero.vy -= GRAV * dt;
+hero.jumpH += hero.vy * dt;
+if (hero.jumpH <= 0) {
+hero.jumpH = 0; hero.vy = 0; hero.grounded = true;
+burst(HX + HW / 2, GY, C.groundTop, 5, 70);
+if (hero.buf > 0 && state === 'playing') { hero.buf = 0; doJump(); }
+}
+}
+function update(dt) {
+time += dt;
+const adv = state === 'ready' ? 110 `* dt : (state === 'playing' ? speed *` dt : 0);
+scrollX += adv; legPh += adv * 0.05;
+heroPhysics(dt);
+if (state === 'playing') {
+dd += adv;
+speed = Math.min(680, 280 + dd * 0.028);
+hero.buf = Math.max(0, hero.buf - dt);
+spawnLeft -= adv;
+if (spawnLeft <= 0) {
+spawnObstacle();
+const g = speed `* (0.95 + Math.random() *` 0.5);
+spawnLeft = g;
+if (Math.random() < 0.7) pending.push({ d: g * 0.5, pat: Math.random() < 0.5 ? 'row' : 'arc' });
+}
+for (const p of pending) p.d -= adv;
+pending = pending.filter((p) => {
+if (p.d <= 0) { spawnCoins(p.pat); return false; }
+return true;
+});
+for (const o of obstacles) { o.x -= adv; if (o.type === 'bird') o.t += dt; }
+obstacles = obstacles.filter((o) => o.x + o.w > -30);
+for (const c of coins) c.x -= adv;
+score = Math.floor(dd / 120) + coinBonus;
+const lv = Math.floor(score / 10) + 1;
+if (lv > level) { level = lv; onLevel(); }
+const ss = String(score);
+if (scoreEl.textContent !== ss) scoreEl.textContent = ss;
+const hb = heroBox();
+for (const o of obstacles) {
+if (rectHit(hb, obsBox(o))) { crash(); break; }
+}
+if (state === 'playing') {
+for (const c of coins) {
+if (!c.got && circleHit(c.x, GY - c.h, 8, hb)) {
+c.got = true; coinBonus += 5;
+burst(c.x, GY - c.h, C.gold, 10, 160);
+floatText(c.x, GY - c.h - 8, '+5');
+sfx.coin();
+}
+}
+coins = coins.filter((c) => c.x > -20 && !c.got);
+}
+}
+if (state === 'dying') { dieT -= dt; if (dieT <= 0) endRun(); }
+if (shakeT > 0) shakeT -= dt;
+if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.classList.remove('show'); }
+for (const p of parts) { p.x += p.vx `* dt; p.y += p.vy *` dt; p.vy += 900 * dt; p.life -= dt; }
+parts = parts.filter((p) => p.life > 0);
+for (const f of floats) { f.y -= 40 * dt; f.life -= dt; }
+floats = floats.filter((f) => f.life > 0);
+}
+function rr(x, y, w, h, r) {
+ctx.beginPath();
+if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+}
+function drawHills() {
+const off = scrollX * 0.25;
+ctx.fillStyle = C.hill; ctx.beginPath(); ctx.moveTo(-10, GY);
+for (let x = -10; x <= W + 10; x += 6) {
+const wx = x + off;
+const y = GY - 58 - 18 `* Math.sin(2 *` Math.PI `* wx / 360) - 10 *` Math.sin(2 `* Math.PI *` 2 * wx / 360 + 1.3);
+ctx.lineTo(x, y);
+}
+ctx.lineTo(W + 10, GY); ctx.closePath(); ctx.fill();
+}
+function drawCactus(o) {
+ctx.fillStyle = C.cactus;
+if (o.w >= 20) {
+rr(o.x - 6, GY - o.h * 0.62, 8, 14, 4); ctx.fill();
+rr(o.x + o.w - 2, GY - o.h * 0.45, 8, 12, 4); ctx.fill();
+}
+rr(o.x, GY - o.h, o.w, o.h, 6); ctx.fill();
+}
+function drawBird(o) {
+const flap = Math.sin(time `* 16 + o.t) *` 7;
+ctx.fillStyle = C.bird;
+rr(o.x, o.y, 34, 20, 10); ctx.fill();
+ctx.beginPath(); ctx.moveTo(o.x + 10, o.y + 8); ctx.lineTo(o.x + 17, o.y - 6 + flap); ctx.lineTo(o.x + 25, o.y + 8); ctx.closePath(); ctx.fill();
+ctx.fillStyle = C.gold;
+ctx.beginPath(); ctx.moveTo(o.x + 32, o.y + 7); ctx.lineTo(o.x + 39, o.y + 10); ctx.lineTo(o.x + 32, o.y + 13); ctx.closePath(); ctx.fill();
+ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(o.x + 26, o.y + 7, 2, 0, Math.PI * 2); ctx.fill();
+}
+function drawHero() {
+const cx = HX + HW / 2;
+const bottom = GY - hero.jumpH, top = bottom - HH, mid = top + HH / 2;
+const s = Math.max(0.3, 1 - hero.jumpH / 160);
+ctx.globalAlpha = 0.22 * s; ctx.fillStyle = C.bg;
+[23/12, 12:18 am] My Hyv: ```
+ctx.beginPath(); ctx.ellipse(cx, GY + 1, 15 * s, 3.5 * s, 0, 0, Math.PI * 2); ctx.fill();
+ctx.globalAlpha = 1;
+ctx.save();
+ctx.translate(cx, mid);
+ctx.rotate(clamp(-hero.vy * 0.0004, -0.3, 0.3));
+ctx.translate(-cx, -mid);
+ctx.strokeStyle = C.heroDark; ctx.lineWidth = 4; ctx.lineCap = 'round';
+ctx.beginPath();
+if (hero.grounded) {
+  const a = Math.sin(legPh) * 4;
+  ctx.moveTo(HX + 9, bottom - 6); ctx.lineTo(HX + 8, bottom + a);
+  ctx.moveTo(HX + 21, bottom - 6); ctx.lineTo(HX + 22, bottom - a);
+} else {
+  ctx.moveTo(HX + 9, bottom - 6); ctx.lineTo(HX + 6, bottom - 1);
+  ctx.moveTo(HX + 21, bottom - 6); ctx.lineTo(HX + 24, bottom - 1);
+}
+ctx.stroke();
+ctx.fillStyle = C.hero; rr(HX, top, HW, HH, 10); ctx.fill();
+const wob = hero.grounded ? Math.sin(legPh * 2) * 1.5 : 0;
+ctx.fillStyle = C.scarf;
+rr(HX, top + 14, HW, 5, 2); ctx.fill();
+ctx.beginPath(); ctx.moveTo(HX + 2, top + 14); ctx.lineTo(HX - 9, top + 11 + wob); ctx.lineTo(HX + 1, top + 20); ctx.closePath(); ctx.fill();
+if (time % 3.2 < 0.12) {
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(HX + 17, top + 11); ctx.lineTo(HX + 23, top + 11); ctx.stroke();
+} else {
+  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(HX + 20, top + 11, 4.2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(HX + 21.4, top + 11.6, 2.1, 0, Math.PI * 2); ctx.fill();
+}
+ctx.restore();
+```
+
+}
+function draw() {
+const sx = canvas.width / W, sy = canvas.height / H;
+ctx.setTransform(sx, 0, 0, sy, 0, 0);
+let ox = 0, oy = 0;
+if (shakeT > 0) {
+const k = shakeMag * (shakeT / 0.4);
+ox = (Math.random() `* 2 - 1) *` k; oy = (Math.random() `* 2 - 1) *` k;
+}
+ctx.translate(ox, oy);
+const g = ctx.createLinearGradient(0, -30, 0, GY);
+g.addColorStop(0, C.skyA); g.addColorStop(1, C.skyB);
+ctx.fillStyle = g; ctx.fillRect(-30, -30, W + 60, GY + 30);
+for (const s of STARS) {
+ctx.globalAlpha = 0.35 + 0.45 `* (0.5 + 0.5 *` Math.sin(time * 2 + s.p));
+ctx.fillStyle = C.moon; ctx.beginPath(); ctx.arc(s.x, s.y, 1.2, 0, Math.PI * 2); ctx.fill();
+}
+ctx.globalAlpha = 0.92; ctx.fillStyle = C.moon;
+ctx.beginPath(); ctx.arc(312, 92, 18, 0, Math.PI * 2); ctx.fill();
+ctx.globalAlpha = 0.14;
+const P = W + 140;
+for (const c of CLOUDS) {
+const cx = ((c.x - scrollX * 0.08) % P + P) % P - 70;
+ctx.beginPath();
+ctx.ellipse(cx, c.y, 26 `* c.s, 10 *` c.s, 0, 0, Math.PI * 2);
+ctx.ellipse(cx + 18 `* c.s, c.y - 4 *` c.s, 18 `* c.s, 9 *` c.s, 0, 0, Math.PI * 2);
+ctx.ellipse(cx - 16 `* c.s, c.y - 2, 16 *` c.s, 8 `* c.s, 0, 0, Math.PI *` 2);
+ctx.fill();
+}
+ctx.globalAlpha = 1;
+drawHills();
+ctx.fillStyle = C.ground; ctx.fillRect(-30, GY + 5, W + 60, H - GY);
+ctx.fillStyle = C.groundTop; ctx.fillRect(-30, GY, W + 60, 5);
+ctx.fillStyle = C.groundDark;
+for (let x = -(scrollX % 40); x < W; x += 40) ctx.fillRect(x, GY + 18, 22, 5);
+for (const o of obstacles) { if (o.type === 'bird') drawBird(o); else drawCactus(o); }
+for (const c of coins) {
+const cy = GY - c.h;
+ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(c.x, cy, 7.5, 0, Math.PI * 2); ctx.fill();
+ctx.globalAlpha = 0.6; ctx.fillStyle = C.moon;
+ctx.beginPath(); ctx.arc(c.x - 2.2, cy - 2.2, 2.2, 0, Math.PI * 2); ctx.fill();
+ctx.globalAlpha = 1;
+}
+drawHero();
+for (const p of parts) {
+ctx.globalAlpha = clamp(p.life / p.max, 0, 1);
+ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2); ctx.fill();
+}
+ctx.globalAlpha = 1;
+if (floats.length) {
+ctx.font = '900 15px ' + FONT; ctx.textAlign = 'center'; ctx.fillStyle = C.gold;
+for (const f of floats) { ctx.globalAlpha = clamp(f.life / 0.8, 0, 1); ctx.fillText(f.t, f.x, f.y); }
+ctx.globalAlpha = 1;
+}
+}
+function onTap() {
+ensureAudio();
+if (state === 'ready') { startRun(); doJump(); }
+else if (state === 'playing') { doJump(); }
+else if (state === 'over' && performance.now() - overAt > 450) { startRun(); doJump(); }
+}
+stage.addEventListener('pointerdown', (e) => {
+if (e.target.closest && e.target.closest('button')) return;
+e.preventDefault();
+onTap();
+});
+stage.addEventListener('contextmenu', (e) => e.preventDefault());
+[23/12, 12:18 am] My Hyv: startBtn.addEventListener('click', () => { ensureAudio(); startRun(); });
+againBtn.addEventListener('click', () => { ensureAudio(); startRun(); });
+document.addEventListener('keydown', (e) => {
+if (e.code === 'Space' || e.code === 'ArrowUp' || e.key === ' ') {
+const ae = document.activeElement;
+if (ae && ae.tagName === 'BUTTON' && ae !== soundBtn) return;
+e.preventDefault();
+if (!e.repeat) onTap();
+}
+});
+function resize() {
+const r = canvas.getBoundingClientRect();
+const dpr = Math.min(2, window.devicePixelRatio || 1);
+canvas.width = Math.max(2, Math.round(r.width * dpr));
+canvas.height = Math.max(2, Math.round(r.height * dpr));
+}
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+else window.addEventListener('resize', resize);
+resize();
+let last = performance.now();
+function frame(now) {
+const dt = clamp((now - last) / 1000, 0, 0.05);
+last = now;
+update(dt);
+draw();
+requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})(); </script>
+
+</body>
+</html>
